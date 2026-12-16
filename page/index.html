@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>청소 일정</title>
+<meta property="og:title" content="청소 일정">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root{
+    --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef1f4; --ink:#17202a; --sub:#5b6a77;
+    --line:#dde4ea; --accent:#0f6fde; --accent-soft:#e3efff;
+    --twin:#0f6fde; --twin-bg:#e3efff; --twin2:#0369a1;
+    --triple:#0a7d63; --triple-bg:#dcf2ea;
+    --superior:#b25e09; --superior-bg:#fdeeda;
+    --suite:#6d4fc2; --suite-bg:#ebe5fb;
+    --warn:#b3261e; --warn-bg:#fdecea; --amber-bg:#fff4d6; --amber-ink:#7a5200;
+    --unknown:#98a5b1;
+    --shadow:0 1px 3px rgb(20 35 55/.08),0 8px 24px rgb(20 35 55/.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#10151b; --surface:#1a212b; --surface2:#232d3a; --ink:#eef3f8; --sub:#a3b2c1;
+      --line:#2e3a48; --accent:#5aa7ff; --accent-soft:#1d3350;
+      --twin:#5aa7ff; --twin-bg:#1d3350; --twin2:#38bdf8;
+      --triple:#3ecfae; --triple-bg:#14352d;
+      --superior:#ffb35c; --superior-bg:#3d2c12;
+      --suite:#b79cff; --suite-bg:#2e2650;
+      --warn:#ff8a80; --warn-bg:#3d1d1a; --amber-bg:#38300f; --amber-ink:#ffd97a;
+      --unknown:#6d7d8d;
+      --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:36px}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px 16px 48px}
+
+
+  /* today hero */
+  .hero{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+    padding:22px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+  .hero .date{font-size:15px;font-weight:700;color:var(--accent)}
+  .hero h1{margin:4px 0 6px;font-size:clamp(26px,5vw,38px);line-height:1.2;letter-spacing:-.02em}
+  .hero h1 b{color:var(--accent)}
+  .hero .sub{color:var(--sub);font-size:15px;line-height:1.55;margin:0}
+  .today-rooms{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .room-card{border-radius:14px;padding:12px 16px;min-width:132px}
+  .room-card .no{font-size:24px;font-weight:800;letter-spacing:-.01em}
+  .room-card .ty{font-size:14px;font-weight:600;opacity:.85}
+  .room-card .tm{font-size:13px;opacity:.75;margin-top:2px}
+  .hero-side{text-align:right;display:grid;gap:8px;justify-items:end}
+  .big-count{font-size:64px;line-height:1;font-weight:800;letter-spacing:-.03em}
+  .big-count small{font-size:20px;font-weight:700;color:var(--sub)}
+  .updated{font-size:13px;color:var(--sub);line-height:1.5}
+  .updated b{color:var(--ink)}
+  .schedule{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .schedule span{font-size:12px;font-weight:700;background:var(--surface2);border:1px solid var(--line);
+    padding:4px 9px;border-radius:999px;color:var(--sub)}
+  .notice{margin-top:14px;background:var(--amber-bg);color:var(--amber-ink);border-radius:14px;
+    padding:13px 16px;font-size:14.5px;line-height:1.6}
+  .notice b{font-weight:800}
+
+  /* tabs */
+  .tabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:16px 0 10px;
+    display:flex;gap:8px;flex-wrap:wrap}
+  .tabs button{padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--surface);
+    font-size:15px;font-weight:700;color:var(--sub)}
+  .tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  section.panel{display:none}
+  section.panel.on{display:block}
+
+  .legend{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:6px 2px 14px;font-size:13.5px;color:var(--sub)}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3.5px;margin-right:6px;vertical-align:-1px}
+  .legend .sep{width:1px;height:16px;background:var(--line)}
+
+  /* calendar */
+  .month{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
+    padding:20px;margin-bottom:20px}
+  .month-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .month-head h2{margin:0;font-size:23px;letter-spacing:-.02em}
+  .month-head .mstat{color:var(--sub);font-size:14px}
+  .month-head .mstat b{color:var(--ink)}
+  .dow,.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .dow div{text-align:center;font-size:13px;font-weight:700;color:var(--sub);padding:4px 0}
+  .dow .sun{color:var(--warn)} .dow .sat{color:var(--accent)}
+  .cell{border:1px solid var(--line);border-radius:12px;padding:7px 7px 6px;min-height:88px;text-align:left;
+    display:flex;flex-direction:column;gap:4px;background:var(--surface);width:100%}
+  .cell.blank{border:0;background:transparent;cursor:default}
+  .cell .d{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700}
+  .cell.sun .d .num{color:var(--warn)} .cell.sat .d .num{color:var(--accent)}
+  .cell.past{opacity:.62}
+  .cell.today{border:2px solid var(--accent);padding:6px 6px 5px}
+  .cell.selected{outline:2px solid var(--ink);outline-offset:-2px}
+  .cell.busy{border-color:var(--warn)}
+  .cnt{font-size:11.5px;font-weight:800;background:var(--accent);color:#fff;border-radius:999px;padding:1.5px 7px}
+  .cell.busy .cnt{background:var(--warn)}
+  .chip{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;font-size:12.5px;font-weight:700;border-radius:7px;padding:2.5px 6px;line-height:1.3}
+  .chip small{font-weight:600;opacity:.8;font-size:11px;white-space:nowrap}
+  .t-twin{background:var(--twin-bg);color:var(--twin)}
+  .chip.unassigned{outline:1.5px dashed currentColor;outline-offset:-1.5px}
+  .t-triple{background:var(--triple-bg);color:var(--triple)}
+  .t-superior{background:var(--superior-bg);color:var(--superior)}
+  .t-suite{background:var(--suite-bg);color:var(--suite)}
+  .t-c5{background:var(--twin-bg);color:var(--twin2)}
+  .t-arr{background:var(--triple-bg);color:var(--triple)}
+  .t-none{background:var(--line);color:var(--sub)}
+  .t-pet{background:var(--superior-bg);color:var(--superior)}
+  .t-memo{background:var(--amber-bg);color:var(--amber-ink);white-space:normal;text-align:left}
+  .memo-text{font-size:17px;line-height:1.45;white-space:pre-wrap}
+  .memo-box{background:var(--amber-bg);color:var(--amber-ink);border-radius:14px;padding:12px 16px;margin-bottom:14px;line-height:1.55}
+  .memo-box p{margin:4px 0 0;white-space:pre-wrap}
+  .memo-m{display:none}
+  .arr-m{display:none}
+  .none{font-size:12px;color:var(--sub)}
+  .unknown{font-size:12px;color:var(--unknown);font-weight:600}
+  .cell.pending{background:repeating-linear-gradient(-45deg,transparent 0 8px,rgb(127 145 163/.07) 8px 16px)}
+
+  /* day detail */
+  .detail{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:20px;margin-bottom:20px}
+  .detail h2{margin:0 0 4px;font-size:20px;letter-spacing:-.01em}
+  .detail .dsub{color:var(--sub);font-size:14px;margin:0 0 14px;line-height:1.55}
+  .detail-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .detail-item{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:center}
+  .detail-item .no{font-size:26px;font-weight:800}
+  .detail-item .meta{font-size:13.5px;color:var(--sub);line-height:1.5}
+  .detail-item .meta b{color:var(--ink);font-size:15px}
+  .tag{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px}
+
+  /* stats */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px}
+  .card .label{font-size:13.5px;font-weight:700;color:var(--sub)}
+  .card .value{font-size:36px;font-weight:800;letter-spacing:-.02em;margin:4px 0 2px}
+  .card .value small{font-size:17px;color:var(--sub);font-weight:700}
+  .card .note{font-size:13.5px;color:var(--sub);line-height:1.55}
+  .block{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:20px;margin-bottom:20px}
+  .block h2{margin:0 0 4px;font-size:19px}
+  .block .bsub{color:var(--sub);font-size:14px;margin:0 0 16px;line-height:1.55}
+  .bar-row{display:grid;grid-template-columns:118px 1fr 52px;gap:12px;align-items:center;padding:7px 0;font-size:14.5px}
+  .bar-row .name{font-weight:700}
+  .bar-track{height:14px;background:var(--surface2);border-radius:7px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:7px;min-width:3px}
+  .bar-row .n{text-align:right;font-weight:800}
+  .bar-row .n small{color:var(--sub);font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:13px;color:var(--sub);font-weight:700}
+  td{font-weight:600} td b{font-weight:800}
+  tr.total td{border-top:2px solid var(--ink);border-bottom:0;font-weight:800}
+  .table-scroll{overflow-x:auto}
+  .foot{color:var(--sub);font-size:13.5px;line-height:1.7;margin-top:8px}
+  .foot b{color:var(--ink)}
+
+  @media (max-width:640px){
+    .wrap{padding:12px 10px 40px}
+    .hero{grid-template-columns:1fr;padding:18px}
+    .hero-side{text-align:left;justify-items:start}
+    .big-count{font-size:44px}
+    .schedule{justify-content:flex-start}
+    .month{padding:14px 10px;border-radius:16px}
+    .dow,.grid{gap:4px}
+    .cell{min-height:74px;padding:5px 4px;border-radius:9px}
+    .cell.today{padding:4px 3px}
+    .cell .d{font-size:13px}
+    .cnt{font-size:10.5px;padding:1px 5px}
+    .chip{font-size:12px;padding:2px 4px;justify-content:center}
+    .chip small{display:none}
+    .none,.unknown{font-size:11px}
+    .bar-row{grid-template-columns:96px 1fr 46px;gap:8px}
+    th,td{padding:9px 4px;font-size:12.5px;white-space:normal;word-break:keep-all}
+    td:first-child{white-space:nowrap}
+    /* 휴대폰: 달력 칸에는 객실 수만 크게, 명단은 날짜를 눌러 아래에서 본다 */
+    .cell{min-height:58px;padding:6px 2px;display:flex;flex-direction:column;align-items:center}
+    .cell.today{padding:5px 1px}
+    .cell .d{flex-direction:column;gap:5px;font-size:13px}
+    .cell .chip,.cell .none,.cell .unknown{display:none}
+    .cnt{font-size:13px;min-width:24px;text-align:center;padding:2px 6px}
+    .cnt .u{display:none}
+    .memo-m{display:inline-block;font-size:10.5px;font-weight:800;color:var(--amber-ink);background:var(--amber-bg);border-radius:999px;padding:1px 5px}
+    .arr-m{display:inline-block;font-size:11.5px;font-weight:800;color:var(--triple);background:var(--triple-bg);border-radius:999px;padding:1px 6px}
+    .today-rooms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .room-card{min-width:0;padding:12px 14px}
+    .room-card .no{font-size:22px}
+    .room-card .tm{font-size:11.5px}
+    .detail{padding:16px 14px}
+    .detail-list{grid-template-columns:1fr;gap:8px}
+    .detail-item{padding:10px 12px;gap:8px}
+    .detail-item .no{font-size:20px}
+    .legend{font-size:12.5px;gap:6px 12px}
+    .legend .tap-hint{font-weight:700;color:var(--ink)}
+  }
+  .notice.stale{background:var(--warn-bg);color:var(--warn)}
+  .loading{padding:60px 0;text-align:center;color:var(--sub)}
+  .detail-item .no{white-space:nowrap}
+  [hidden]{display:none!important}
+  table.no-rc th:nth-child(3),table.no-rc td:nth-child(3),table.no-rc th:nth-child(5),table.no-rc td:nth-child(5){display:none}
+</style>
+</head>
+<body>
+
+<div id="app" class="wrap">
+  <p class="loading" id="loading">청소 일정을 불러오는 중입니다…</p>
+  <div id="main" hidden>
+
+  <header class="hero">
+    <div>
+      <div class="date" id="hero-date"></div>
+      <h1 id="hero-title"></h1>
+      <p class="sub">퇴실하는 객실만 모았습니다. 연박(이어서 묵는) 객실은 청소 목록에 넣지 않습니다.</p>
+      <div class="today-rooms" id="today-rooms"></div>
+    </div>
+    <div class="hero-side">
+      <div class="big-count" id="big-count"></div>
+      <div class="updated" id="updated"></div>
+      <div class="schedule" aria-label="갱신 시간"><span>새벽 3시</span><span>오전 9시</span><span>오후 3시</span><span>저녁 9시</span></div>
+    </div>
+  </header>
+
+  <div class="notice" id="notice"></div>
+
+  <nav class="tabs" role="tablist" aria-label="보기 선택">
+    <button role="tab" aria-selected="true" data-tab="cal">청소 달력</button>
+    <button role="tab" aria-selected="false" data-tab="stats">통계</button>
+    <button role="tab" aria-selected="false" data-tab="monthly">월별 청소 현황</button>
+  </nav>
+
+  <!-- 달력 -->
+  <section class="panel on" id="panel-cal">
+    <div class="legend">
+      <span id="legend-types"></span>
+      <span class="sep"></span>
+      <span class="multi">붉은 테두리 = 하루 <span class="busy-n">4</span>객실 이상, 인력 추가 투입 검토</span>
+      <span class="pms-only">점선 “미배정” = 객실번호 배정 전, 타입만 확정</span>
+      <span class="tap-hint">날짜를 누르면 그날 명단이 아래에 보입니다</span>
+    </div>
+    <div id="calendars"></div>
+    <div class="detail" id="detail"></div>
+    <p class="foot">
+      기준은 <span class="src-label">예약 시스템</span> 예정 퇴실 일시입니다. 퇴실 시간이 따로 적히지 않은 객실은 기본 퇴실 시간인 <b id="default-co">11:00</b>로 표시했습니다.
+      달력은 지난 달 최종 기록, 이번 달, 다음 달을 함께 보여줍니다.
+    </p>
+  </section>
+
+  <!-- 통계 -->
+  <section class="panel" id="panel-stats">
+    <div class="cards" id="cards"></div>
+
+    <div class="block multi">
+      <h2>인력 투입 미리 보기</h2>
+      <p class="bsub">퇴실이 많은 날은 청소 인력을 미리 더 투입해야 하므로, 오늘 이후 하루 <span class="busy-n">4</span>객실 이상인 날을 먼저 알려드립니다.</p>
+      <div id="busy-days"></div>
+    </div>
+
+    <div class="block">
+      <h2 id="daily-bars-title">일자별 퇴실 건수</h2>
+      <p class="bsub multi">붉은 막대는 하루 <span class="busy-n">4</span>객실 이상인 날입니다.</p>
+      <div id="daily-bars"></div>
+    </div>
+
+    <div class="block">
+      <h2 id="type-bars-title">객실 타입별 청소 건수</h2>
+      <div id="type-bars"></div>
+    </div>
+
+    <div class="block">
+      <h2 id="room-bars-title">객실별 청소 건수</h2>
+      <p class="bsub">미배정은 객실번호가 아직 정해지지 않은 건입니다.</p>
+      <div id="room-bars"></div>
+    </div>
+
+    <div class="block">
+      <h2>일자별 현황</h2>
+      <p class="bsub" id="daily-stats-sub"></p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>날짜</th><th>숙박</th><th>대실</th><th>점유율</th><th>취소</th><th>입실</th><th>퇴실</th></tr>
+          </thead>
+          <tbody id="daily-stats-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 월별 -->
+  <section class="panel" id="panel-monthly">
+    <div class="block">
+      <h2>월별 청소 개수 · 객실 타입별</h2>
+      <p class="bsub">달이 지나도 지우지 않고 누적합니다. 지난 달은 최종 확정값으로 남습니다.</p>
+      <div class="table-scroll">
+        <table>
+          <thead id="monthly-type-head"></thead>
+          <tbody id="monthly-type-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="block">
+      <h2>월별 청소 개수 · 객실별</h2>
+      <p class="bsub">미배정은 객실번호가 아직 정해지지 않은 건입니다.</p>
+      <div class="table-scroll">
+        <table>
+          <thead id="monthly-room-head"></thead>
+          <tbody id="monthly-room-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <p class="foot">이번 달과 다음 달 개수는 지금 들어온 예약 기준이며, 새 예약이 들어오면 갱신 때 늘어납니다.</p>
+  </section>
+
+  </div>
+</div>
+
+<script>
+  // 데이터: data.enc (GitHub Actions가 하루 4번 갱신). 암호화돼 있고, 키는 공유 주소의 # 뒤(#k=...)에만 있다.
+  // 키는 서버로 전송되지 않으며, 이 페이지가 브라우저 안에서 복호화한다.
+  // 이 페이지는 그 파일만 읽어 화면을 그린다. 매출 금액과 게스트 이름은 데이터에 없다.
+  var TRACK_START = "2026-12";      // 이 달부터 기록을 누적해 보여준다
+  var BUSY = 4;                     // 하루 이 개수 이상이면 인력 추가 투입 표시 (schedule.json의 busy가 있으면 그 값)
+  var REFRESH_MS = 10 * 60 * 1000;  // 열어 둔 화면도 10분마다 새 데이터를 다시 읽는다
+  var STALE_MS = 8 * 3600 * 1000;   // 마지막 갱신이 이보다 오래되면 경고
+
+  function typeOrder(){ return (D && D.typeOrder) || []; }  // 타입 표시 순서 (데이터에 들어 있음)
+  var DOW = ["일","월","화","수","목","금","토"];
+
+  var D = null, TODAY = "", selected = "", MONTHS = [];
+
+  function pad(n){ return (n<10?"0":"")+n; }
+  function key(y,m,d){ return y+"-"+pad(m)+"-"+pad(d); }
+  function ym(y,m){ return y+"-"+pad(m); }
+  function shiftMonth(y,m,n){ var t=y*12+(m-1)+n; return {y:Math.floor(t/12), m:t%12+1}; }
+  function kstNow(){ return new Date(Date.now() + 9*3600*1000); }
+  function kstToday(){ return kstNow().toISOString().slice(0,10); }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+  // 객실 타입은 순서대로 색을 나눠 준다
+  var PALETTE_CLASS = ["t-twin","t-triple","t-superior","t-suite","t-c5"];
+  var PALETTE_COLOR = ["var(--twin)","var(--triple)","var(--superior)","var(--suite)","var(--twin2)"];
+  function typeIndex(t){ return Math.max(0, typesInUse().indexOf(t)) % PALETTE_CLASS.length; }
+  function typeClass(t){ return PALETTE_CLASS[typeIndex(t)]; }
+  function typeColor(t){ return PALETTE_COLOR[typeIndex(t)]; }
+  function SRC(){ return D.sourceLabel || "예약 시스템"; }   // 예약 출처 (데이터에 들어 있음)
+  function ICAL(){ return D.source==="ical"; }          // iCal에는 대실·취소 정보가 없다
+  // 입실 인원 (OTA 캘린더 숙소만, PC가 OTA 예약 목록에서 읽어 온다)
+  function arrByDate(k){ return (D.arrivals||[]).filter(function(a){ return a.date===k; }); }
+  // 날짜별 메모: 숙소 주인이 구글 시트(날짜·숙소·메모)에 적은 내용을 페이지가 직접 읽는다 (D.memoCsv)
+  var MEMOS = {};
+  function memoByDate(k){ return MEMOS[k] || []; }
+  function parseCsv(text){
+    var rows=[], row=[], cell="", q=false;
+    for(var i=0;i<text.length;i++){
+      var ch=text[i];
+      if(q){ if(ch==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; }
+      else if(ch==='"') q=true;
+      else if(ch===','){ row.push(cell); cell=""; }
+      else if(ch==='\n'){ row.push(cell); rows.push(row); row=[]; cell=""; }
+      else if(ch!=='\r') cell+=ch;
+    }
+    if(cell||row.length){ row.push(cell); rows.push(row); }
+    return rows;
+  }
+  function memoDate(v){ var m=String(v).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? key(+m[1],+m[2],+m[3]) : null; }
+  function loadMemos(){
+    if(!D || !D.memoCsv) return Promise.resolve();
+    return fetch(D.memoCsv+"&t="+Date.now(), {cache:"no-store"})
+      .then(function(r){ return r.ok ? r.text() : ""; })
+      .then(function(text){
+        var out={};
+        parseCsv(text).slice(1).forEach(function(r){
+          var k=memoDate(r[0]), place=(r[1]||"").trim(), memo=(r[2]||"").trim();
+          if(!k || !memo) return;
+          if(place && place.replace(/\s/g,"")!==D.property.replace(/\s/g,"")) return;
+          (out[k]=out[k]||[]).push(memo);
+        });
+        MEMOS=out;
+      })
+      .catch(function(){ /* 시트를 못 읽어도 일정표는 그대로 보여 준다 */ });
+  }
+  function petText(a){ return a.pets ? '반려동물 '+a.pets : ''; }
+  function solo(){ return ICAL() && D.rooms.length<2; }   // 독채: 객실 번호 대신 "퇴실 청소"로 표시
+  function guestText(a, long){
+    if(a.guests==null) return "인원 확인 전";
+    var t=a.guests+"명", p=[];
+    if(long){
+      if(a.adults!=null && (a.children||a.infants)) p.push("성인 "+a.adults);
+      if(a.children) p.push("어린이 "+a.children);
+      if(a.infants) p.push("유아 "+a.infants);
+      if(p.length) t+=" ("+p.join(" · ")+")";
+    }
+    if(a.pets) t+=" · 반려동물 "+a.pets;
+    return t;
+  }
+  function ho(name){ return /^\d+[A-Za-z]?$/.test(name) ? name+"호" : name; }  // "101"·"101A"만 "호"를 붙인다 ("101호", "독채"는 그대로)
+  function roomLabel(c){ return c.room==="미배정" ? "미배정" : ho(c.room); }
+  function coTime(c){ return c.time || D.defaultCheckOut; }
+  function fmtDate(k){
+    var p=k.split("-"), dt=new Date(+p[0],+p[1]-1,+p[2]);
+    return (+p[1])+"월 "+(+p[2])+"일 "+DOW[dt.getDay()]+"요일";
+  }
+  function fmtShort(k){ var p=k.split("-"); return (+p[1])+"월 "+(+p[2])+"일"; }
+  function fmtUpdated(iso){
+    var t=new Date(new Date(iso).getTime()+9*3600*1000);
+    var h=t.getUTCHours(), mi=pad(t.getUTCMinutes());
+    return t.getUTCFullYear()+"년 "+(t.getUTCMonth()+1)+"월 "+t.getUTCDate()+"일 "
+      + (h<12?"오전 ":"오후 ")+((h%12)||12)+":"+mi;
+  }
+  function byDate(k){
+    return D.checkouts.filter(function(c){ return c.date===k; }).sort(function(a,b){
+      if(a.room==="미배정" && b.room==="미배정") return 0;
+      if(a.room==="미배정") return 1;
+      if(b.room==="미배정") return -1;
+      return a.room<b.room?-1:1; });
+  }
+  function monthList(mo){ var p=ym(mo.y,mo.m); return D.checkouts.filter(function(c){ return c.date.indexOf(p)===0; }); }
+  function monthStat(mo){
+    var days=new Date(mo.y,mo.m,0).getDate(), s={stay:0,rent:0,cancel:0,checkin:0,checkout:0,days:days};
+    for(var d=1; d<=days; d++){ var r=D.dailyStats[key(mo.y,mo.m,d)]; if(r){ for(var f in r) s[f]+=r[f]; } }
+    return s;
+  }
+  function occ(stay, nights){ var n=D.rooms.length*nights; return n ? (Math.round(stay/n*1000)/10)+"%" : "–"; }
+  function typesInUse(){
+    var seen={}; D.rooms.forEach(function(r){ seen[r.type]=1; }); D.checkouts.forEach(function(c){ seen[c.type]=1; });
+    var order=typeOrder();
+    return order.filter(function(t){ return seen[t]; }).concat(Object.keys(seen).filter(function(t){ return order.indexOf(t)<0; }));
+  }
+
+  // 지난 달(기록이 있을 때) + 이번 달 + 다음 달
+  function computeMonths(){
+    var p=TODAY.split("-"), y=+p[0], m=+p[1], out=[];
+    [-1,0,1].forEach(function(n){ var mo=shiftMonth(y,m,n); if(ym(mo.y,mo.m) >= TRACK_START) out.push(mo); });
+    return out;
+  }
+  // 월별 누적표: 기록 시작 달부터 다음 달까지 전부
+  function allMonths(){
+    var p=TODAY.split("-"), last=shiftMonth(+p[0],+p[1],1), s=TRACK_START.split("-"), mo={y:+s[0],m:+s[1]}, out=[];
+    while(ym(mo.y,mo.m) <= ym(last.y,last.m)){ out.push(mo); mo=shiftMonth(mo.y,mo.m,1); }
+    return out;
+  }
+  function monthKind(mo){
+    var cur=TODAY.slice(0,7), k=ym(mo.y,mo.m);
+    return k<cur ? "past" : k===cur ? "current" : "future";
+  }
+
+  function renderHero(){
+    var list=byDate(TODAY);
+    document.getElementById("hero-date").textContent = fmtDate(TODAY).replace(/^/, TODAY.slice(0,4)+"년 ")+" · "+D.property;
+    var arr=arrByDate(TODAY);
+    document.getElementById("hero-title").innerHTML = solo()
+      ? (list.length ? '오늘은 <b>퇴실 청소</b>가 있습니다' : '오늘은 퇴실 청소가 없습니다')
+      : (list.length ? '오늘 청소할 객실은 <b>'+list.length+'개</b>입니다' : '오늘은 청소할 퇴실 객실이 없습니다');
+    var cards = list.map(function(c){
+      return '<div class="room-card '+typeClass(c.type)+'"><div class="no">'+(solo() ? '퇴실 청소' : esc(roomLabel(c)))+'</div>'
+        + (c.type||c.kind ? '<div class="ty">'+esc(c.type)+(c.kind?' · '+esc(c.kind):'')+'</div>' : '')
+        + '<div class="tm">퇴실 '+coTime(c)+(c.checkin?' · '+fmtShort(c.checkin)+' 입실 · '+c.nights+'박':'')+'</div></div>';
+    });
+    if(ICAL()){
+      arr.forEach(function(a){
+        cards.push('<div class="room-card '+(a.pets?'t-pet':'t-arr')+'"><div class="no">입실 '+(a.guests==null ? '인원 확인 전' : a.guests+'명')+'</div>'
+          + '<div class="ty">'+(solo() ? '' : esc(roomLabel(a))+' · ')+guestText(a,true)+'</div>'
+          + '<div class="tm">오늘 입실 · '+a.nights+'박 · '+fmtShort(a.checkout)+' 퇴실</div></div>');
+      });
+      if(!arr.length){
+        var next=(D.arrivals||[]).filter(function(a){ return a.date>TODAY; })[0];
+        cards.push('<div class="room-card t-none"><div class="no">오늘 입실 없음</div>'
+          + '<div class="tm">'+(next ? '다음 입실 '+fmtShort(next.date)+' · '+guestText(next,true) : '예정된 입실 없음')+'</div></div>');
+      }
+    }
+    memoByDate(TODAY).forEach(function(m){ cards.push('<div class="room-card t-memo"><div class="ty">오늘 메모</div><div class="no memo-text">'+esc(m)+'</div></div>'); });
+    document.getElementById("today-rooms").innerHTML = cards.join("");
+    document.getElementById("big-count").innerHTML = ICAL()
+      ? (arr.length ? arr.map(function(a){ return a.guests==null ? '?' : a.guests; }).join("+")+'<small> 명 입실</small>' : '0<small> 명 입실</small>')
+      : list.length+'<small> 객실</small>';
+    document.getElementById("updated").innerHTML = SRC()+' 기준 시각 <b>'+fmtUpdated(D.updatedAt)+'</b><br>하루 4회 자동으로 갱신합니다';
+    document.getElementById("default-co").textContent = D.defaultCheckOut;
+  }
+
+  function renderNotice(){
+    var el=document.getElementById("notice");
+    var age=Date.now()-new Date(D.updatedAt).getTime();
+    var tomorrow=byDate(key.apply(null, (function(){ var t=new Date(Date.parse(TODAY)+86400000); return [t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate()]; })()));
+    var parts=MONTHS.filter(function(mo){ return monthKind(mo)!=="past"; })
+      .map(function(mo){ return mo.m+"월 퇴실 "+monthList(mo).length+"건"; });
+    var html='';
+    if(age>STALE_MS){
+      el.className="notice stale";
+      html+='<b>마지막 갱신이 '+fmtUpdated(D.updatedAt)+'입니다. 자동 갱신이 지연되고 있으니 '+SRC()+'에서 한 번 더 확인해 주세요.</b> ';
+    } else el.className="notice";
+    html+='<b>'+fmtUpdated(D.updatedAt)+' '+SRC()+' 확인 기준, '+parts.join("과 ")+'이 달력에 채워졌습니다.</b> ';
+    if(tomorrow.length) html+='내일 퇴실 '+tomorrow.length+'건: '+tomorrow.map(function(c){ return roomLabel(c)+' '+c.type; }).join(", ")+'. ';
+    html+='다음 달은 지금 들어온 예약만 반영한 것이라, 새 예약이 들어오면 갱신 때 추가됩니다. '
+      + (ICAL() ? '' : '객실번호가 아직 배정되지 않은 건은 “미배정”으로 표시했습니다. 객실 배정은 당일 자동으로 되므로 지금 미배정인 것이 정상이고, 타입은 확정된 상태입니다.');
+    if(ICAL()) html+=' 입실 인원은 '+(D.guestsUpdatedAt ? fmtUpdated(D.guestsUpdatedAt)+'에 확인한 예약 목록 기준입니다.' : '아직 확인 전입니다.');
+    el.innerHTML=html;
+  }
+
+  function renderCalendars(){
+    var html = "";
+    MONTHS.forEach(function(mo){
+      var first = new Date(mo.y, mo.m-1, 1);
+      var days = new Date(mo.y, mo.m, 0).getDate();
+      var list = monthList(mo);
+      var un = list.filter(function(c){ return c.room==="미배정"; }).length;
+      var kind = monthKind(mo);
+      var note = kind==="past" ? '최종 기록'
+        : (un ? '객실 배정 '+(list.length-un)+'건 · 미배정 '+un+'건(타입 확정)' : '모두 객실 배정됨')
+          + (kind==="future" ? ' · 지금 들어온 예약 기준' : '');
+      html += '<div class="month"><div class="month-head"><h2>'+mo.y+'년 '+mo.m+'월</h2>'
+        + '<span class="mstat">청소 <b>'+list.length+'건</b> · '+note+'</span></div>'
+        + '<div class="dow"><div class="sun">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="sat">토</div></div>'
+        + '<div class="grid">';
+      for(var i=0;i<first.getDay();i++) html += '<div class="cell blank"></div>';
+      for(var d=1; d<=days; d++){
+        var k = key(mo.y, mo.m, d);
+        var dt = new Date(mo.y, mo.m-1, d);
+        var dl = byDate(k);
+        var pending = k > D.coverage.to;
+        var cls = "cell"
+          + (dt.getDay()===0?" sun":dt.getDay()===6?" sat":"")
+          + (k < TODAY ? " past" : "")
+          + (k === TODAY ? " today" : "")
+          + (k === selected ? " selected" : "")
+          + (dl.length>=BUSY ? " busy" : "")
+          + (pending ? " pending" : "");
+        html += '<button class="'+cls+'" data-date="'+k+'" aria-label="'+fmtDate(k)
+          + (pending ? ' 청소 명단 확인 전' : ' 청소 '+dl.length+'객실')+'">'
+          + '<span class="d"><span class="num">'+d+'</span>'
+          + (dl.length ? '<span class="cnt">'+(solo() ? '청소' : dl.length+'<span class="u">객실</span>')+'</span>' : '')
+          + arrByDate(k).map(function(a){ return '<span class="arr-m">'+(a.guests==null ? '입실' : a.guests+'명')+(a.pets ? '·반려' : '')+'</span>'; }).join("")
+          + (memoByDate(k).length ? '<span class="memo-m">메모</span>' : '')
+          + '</span>';
+        if(pending){
+          html += '<span class="unknown">확인 전</span>';
+        } else if(!dl.length){
+          html += '<span class="none">청소 없음</span>';
+        } else {
+          dl.forEach(function(c){
+            html += '<span class="chip '+typeClass(c.type)+(c.room==="미배정"?' unassigned':'')+'">'
+              + (solo() ? '퇴실 청소' : esc(roomLabel(c))) + (c.time ? ' '+c.time : '')
+              + ' <small>'+esc(c.type)+'</small></span>';
+          });
+        }
+        if(!pending) arrByDate(k).forEach(function(a){
+          html += '<span class="chip t-arr">입실 '+esc(a.guests==null ? '인원 확인 전' : a.guests+'명')+(solo() ? '' : ' <small>'+esc(roomLabel(a))+'</small>')+'</span>';
+          if(a.pets) html += '<span class="chip t-pet">반려동물 '+a.pets+'</span>';
+        });
+        memoByDate(k).forEach(function(m){ html += '<span class="chip t-memo">'+esc(m)+'</span>'; });
+        html += '</button>';
+      }
+      html += '</div></div>';
+    });
+    document.getElementById("calendars").innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll(".cell[data-date]"), function(el){
+      el.addEventListener("click", function(){
+        selected = el.getAttribute("data-date");
+        renderCalendars(); renderDetail();
+        document.getElementById("detail").scrollIntoView({behavior:"smooth", block:"nearest"});
+      });
+    });
+  }
+
+  function renderDetail(){
+    var list = byDate(selected);
+    var html = '<h2>'+fmtDate(selected)+' 청소 명단</h2>';
+    if(selected > D.coverage.to){
+      html += '<p class="dsub">아직 '+SRC()+'에서 이 날짜의 객실 명단을 가져오지 않았습니다. 청소가 없다는 뜻이 아니니, 갱신 후 다시 확인해 주세요.'
+        + ' 갱신은 새벽 3시·오전 9시·오후 3시·저녁 9시에 합니다.</p>';
+    } else if(!list.length){
+      html += '<p class="dsub">이 날 퇴실하는 객실이 없어 청소가 없습니다. 연박 객실은 제외한 기준입니다.</p>';
+    } else {
+      html += '<p class="dsub">퇴실 <b>'+list.length+'객실</b> · 기본 퇴실 시간 '+D.defaultCheckOut
+        + (list.length>=BUSY ? ' · <b>객실이 많은 날이라 인력 추가 투입을 검토해 주세요.</b>' : '')
+        + '</p><div class="detail-list">';
+      list.forEach(function(c){
+        html += '<div class="detail-item"><div class="no">'+esc(roomLabel(c))+'</div><div class="meta">'
+          + '<span class="tag '+typeClass(c.type)+'">'+esc(c.type)+'</span>'+(c.kind?' '+esc(c.kind):'')+'<br>'
+          + (c.room==="미배정" ? '객실 배정 전 · 배정되면 갱신됩니다<br>' : '')
+          + '퇴실 <b>'+coTime(c)+'</b>'
+          + (c.checkin ? ' · '+fmtShort(c.checkin)+' 입실 · '+c.nights+'박' : '')
+          + '</div></div>';
+      });
+      html += '</div>';
+    }
+    var memos=memoByDate(selected);
+    if(memos.length) html = '<div class="memo-box"><b>메모</b>'+memos.map(function(m){ return '<p>'+esc(m)+'</p>'; }).join("")+'</div>' + html;
+    if(ICAL() && selected <= D.coverage.to){
+      var arr=arrByDate(selected);
+      html += '<h2 style="margin-top:18px">'+fmtDate(selected)+' 입실</h2>';
+      html += arr.length ? '<div class="detail-list">'+arr.map(function(a){
+        return '<div class="detail-item"><div class="no">'+esc(guestText(a))+'</div><div class="meta">'
+          + (solo() ? '' : esc(roomLabel(a))+'<br>')
+          + '<b>'+esc(guestText(a,true))+'</b><br>'+a.nights+'박 · '+fmtShort(a.checkout)+' 퇴실'
+          + (a.guests==null ? '<br>예약 인원을 아직 확인하지 못했습니다' : '')
+          + '</div></div>';
+      }).join("")+'</div>' : '<p class="dsub">이 날 입실하는 예약이 없습니다.</p>';
+    }
+    document.getElementById("detail").innerHTML = html;
+  }
+
+  function bars(elId, rows, total){
+    var max = Math.max.apply(null, rows.map(function(r){return r.n;}).concat([0]));
+    document.getElementById(elId).innerHTML = rows.map(function(r){
+      var pct = total ? Math.round(r.n/total*100) : 0;
+      return '<div class="bar-row"><span class="name">'+esc(r.name)+'</span>'
+        + '<span class="bar-track"><span class="bar-fill" style="display:block;min-width:'
+        + (r.n?3:0)+'px;width:'
+        + (max?Math.round(r.n/max*100):0)+'%;background:'+r.color+'"></span></span>'
+        + '<span class="n">'+r.n+'<small>건 · '+pct+'%</small></span></div>';
+    }).join("");
+  }
+
+  function renderStats(){
+    var p=TODAY.split("-"), cur={y:+p[0], m:+p[1]}, nxt=shiftMonth(cur.y,cur.m,1);
+    var curList=monthList(cur), nxtList=monthList(nxt), cs=monthStat(cur), ns=monthStat(nxt);
+    var un=curList.filter(function(c){ return c.room==="미배정"; }).length;
+    var span=MONTHS.reduce(function(a,mo){ var s=monthStat(mo); a.n+=monthList(mo).length; a.stay+=s.stay; a.rent+=s.rent; a.cancel+=s.cancel; a.checkin+=s.checkin; a.days+=s.days; return a; }, {n:0,stay:0,rent:0,cancel:0,checkin:0,days:0});
+    var card=function(label,value,unit,note){ return '<div class="card"><div class="label">'+label+'</div><div class="value">'+value+'<small> '+unit+'</small></div><div class="note">'+note+'</div></div>'; };
+    document.getElementById("cards").innerHTML =
+        card(cur.m+'월 전체 퇴실 (청소 예정)', curList.length, '건', cur.m+'월 1일~말일 퇴실 기준입니다. 매출 금액은 이 페이지에 넣지 않습니다.')
+      + card('객실번호까지 배정된 청소', curList.length-un, '건', un ? '나머지 '+un+'건은 객실 미배정 상태로 타입만 확정돼 있습니다. 배정되는 대로 갱신됩니다.' : '이번 달 청소는 모두 객실이 배정됐습니다.')
+      + card('하루 평균 ('+cur.m+'월)', (Math.round(curList.length/cs.days*10)/10).toFixed(1), '객실', curList.length+'건을 '+cs.days+'일로 나눈 값입니다. 많은 날은 달력에서 붉게 표시합니다.')
+      + card(cur.m+'월 숙박 · 점유율', cs.stay, '박 · '+occ(cs.stay,cs.days), SRC()+' 예약 기준입니다. '+cur.m+'월 '+(ICAL()?'':'취소 '+cs.cancel+'박, ')+'입실 '+cs.checkin+'건, 퇴실 '+cs.checkout+'건입니다.')
+      + card(nxt.m+'월 퇴실 (지금 들어온 예약 기준)', nxtList.length, '건', nxt.m+'월 숙박 '+ns.stay+'박, 점유율 '+occ(ns.stay,ns.days)+(ICAL()?'':', 취소 '+ns.cancel+'박')+'입니다. 새 예약이 들어오면 갱신 때 늘어납니다.')
+      + card('달력 전체 ('+span.days+'일)', span.n, '건 퇴실', '숙박 '+span.stay+'박, '+(ICAL()?'':'대실 '+span.rent+'건, ')+'점유율 '+occ(span.stay,span.days)+', '+(ICAL()?'':'취소 '+span.cancel+'박, ')+'입실 '+span.checkin+'건입니다.');
+
+    var daily=[];
+    for(var d=1; d<=cs.days; d++){
+      var n=byDate(key(cur.y,cur.m,d)).length;
+      daily.push({name:cur.m+"월 "+d+"일 ("+DOW[new Date(cur.y,cur.m-1,d).getDay()]+")", n:n, color:n>=BUSY ? "var(--warn)" : "var(--accent)"});
+    }
+    document.getElementById("daily-bars-title").textContent = "일자별 퇴실 건수 · "+cur.m+"월 전체 "+curList.length+"건";
+    bars("daily-bars", daily, curList.length);
+    document.getElementById("type-bars-title").textContent = "객실 타입별 청소 건수 · "+cur.m+"월";
+    bars("type-bars", typesInUse().map(function(t){
+      return {name:t, color:typeColor(t), n:curList.filter(function(c){ return c.type===t; }).length};
+    }), curList.length);
+    document.getElementById("room-bars-title").textContent = "객실별 청소 건수 · "+cur.m+"월";
+    bars("room-bars", D.rooms.map(function(r){
+      return {name:ho(r.name)+" · "+r.type, color:typeColor(r.type), n:curList.filter(function(c){ return c.room===r.name; }).length};
+    }).concat([{name:"미배정", color:"var(--unknown)", n:un}]), curList.length);
+
+    var busy=[];
+    MONTHS.forEach(function(mo){
+      var md=new Date(mo.y,mo.m,0).getDate();
+      for(var bd=1; bd<=md; bd++){ var bk=key(mo.y,mo.m,bd); if(bk>=TODAY && byDate(bk).length>=BUSY) busy.push(bk); }
+    });
+    document.getElementById("busy-days").innerHTML = busy.length
+      ? busy.map(function(k){
+          var list=byDate(k), u=list.filter(function(c){ return c.room==="미배정"; }).length;
+          return '<p class="bsub" style="margin:0 0 8px"><b style="color:var(--ink)">'+fmtDate(k)+' · 청소 '+list.length+'객실</b>'
+            + (u ? ' (미배정 '+u+'건 포함)' : '')+' — 인력 추가 투입을 미리 검토해 주세요.</p>';
+        }).join("")
+      : '<p class="bsub" style="margin:0">앞으로 하루 '+BUSY+'객실 이상인 날이 없습니다.</p>';
+
+    renderDailyStats();
+  }
+
+  function renderDailyStats(){
+    function row(cells, cls){
+      return '<tr'+(cls?' class="'+cls+'"':'')+'><td><b>'+cells[0]+'</b></td><td>'+cells[1]+'</td><td>'
+        + cells[2]+'</td><td>'+cells[3]+'</td><td>'+cells[4]+'</td><td>'+cells[5]+'</td><td><b>'+cells[6]+'</b></td></tr>';
+    }
+    var html="", tot={stay:0,rent:0,cancel:0,checkin:0,checkout:0,days:0};
+    MONTHS.forEach(function(mo){
+      var s=monthStat(mo);
+      for(var d=1; d<=s.days; d++){
+        var r=D.dailyStats[key(mo.y,mo.m,d)];
+        if(r) html+=row([pad(mo.m)+"/"+pad(d), r.stay, r.rent, occ(r.stay,1), r.cancel, r.checkin, r.checkout]);
+      }
+      html+=row([mo.m+"월 소계", s.stay, s.rent, occ(s.stay,s.days), s.cancel, s.checkin, s.checkout], "total");
+      for(var f in tot) tot[f]+=s[f];
+    });
+    html+=row(["합계 ("+tot.days+"일)", tot.stay, tot.rent, occ(tot.stay,tot.days), tot.cancel, tot.checkin, tot.checkout], "total");
+    document.getElementById("daily-stats-body").innerHTML=html;
+    document.getElementById("daily-stats-body").closest("table").classList.toggle("no-rc", ICAL());
+    var a=MONTHS[0], b=MONTHS[MONTHS.length-1];
+    document.getElementById("daily-stats-sub").textContent = SRC()+" 예약 기준, "+a.y+"년 "+a.m+"월 1일~"+b.y+"년 "+b.m+"월 "+new Date(b.y,b.m,0).getDate()+"일입니다. "+(ICAL()?"숙박은":"숙박·취소는")+" 박 단위로 셉니다. 매출 금액은 제외했습니다.";
+  }
+
+  function renderMonthly(){
+    var types=typesInUse(), months=allMonths();
+    function cell(n, has){ return has ? n : "–"; }
+    function status(mo, list){
+      var k=monthKind(mo), u=list.filter(function(c){ return c.room==="미배정"; }).length;
+      return k==="past" ? "최종" : k==="current" ? "진행 중"+(u?" · 미배정 "+u+"건":"") : "지금 들어온 예약 기준";
+    }
+    document.getElementById("monthly-type-head").innerHTML = '<tr><th>월</th>'+types.map(function(t){ return '<th>'+esc(t)+'</th>'; }).join("")+'<th>합계</th><th>상태</th></tr>';
+    document.getElementById("monthly-type-body").innerHTML = months.map(function(mo){
+      var list=monthList(mo), has=list.length>0;
+      return '<tr><td><b>'+mo.y+'년 '+mo.m+'월</b></td>'
+        + types.map(function(t){ return '<td>'+cell(list.filter(function(c){ return c.type===t; }).length, has)+'</td>'; }).join("")
+        + '<td><b>'+cell(list.length, has)+'</b></td><td>'+status(mo, list)+'</td></tr>';
+    }).join("");
+    document.getElementById("monthly-room-head").innerHTML = '<tr><th>월</th>'+D.rooms.map(function(r){ return '<th>'+esc(ho(r.name))+'</th>'; }).join("")+'<th>미배정</th><th>합계</th></tr>';
+    document.getElementById("monthly-room-body").innerHTML = months.map(function(mo){
+      var list=monthList(mo), has=list.length>0;
+      return '<tr><td><b>'+mo.y+'년 '+mo.m+'월</b></td>'
+        + D.rooms.map(function(r){ return '<td>'+cell(list.filter(function(c){ return c.room===r.name; }).length, has)+'</td>'; }).join("")
+        + '<td>'+cell(list.filter(function(c){ return c.room==="미배정"; }).length, has)+'</td>'
+        + '<td><b>'+cell(list.length, has)+'</b></td></tr>';
+    }).join("");
+  }
+
+  function renderLegend(){
+    document.getElementById("legend-types").hidden = ICAL() && !typesInUse().filter(Boolean).length;
+    document.getElementById("legend-types").innerHTML = typesInUse().map(function(t){
+      return '<span><i style="background:'+typeColor(t)+'"></i>'+esc(t)+'</span>';
+    }).join(" ");
+    Array.prototype.forEach.call(document.querySelectorAll(".busy-n"), function(el){ el.textContent=BUSY; });
+    // 독채처럼 객실이 하나뿐이면 인력 추가 투입 안내는 의미가 없어 숨긴다
+    Array.prototype.forEach.call(document.querySelectorAll(".multi"), function(el){ el.hidden = D.rooms.length<2; });
+    Array.prototype.forEach.call(document.querySelectorAll(".pms-only"), function(el){ el.hidden = ICAL(); });
+    Array.prototype.forEach.call(document.querySelectorAll(".src-label"), function(el){ el.textContent=SRC(); });
+  }
+
+  function renderAll(){
+    var prevToday=TODAY;
+    TODAY=kstToday();
+    if(!selected || selected===prevToday) selected=TODAY;
+    MONTHS=computeMonths();
+    renderLegend(); renderHero(); renderNotice(); renderCalendars(); renderDetail(); renderStats(); renderMonthly();
+    document.getElementById("loading").hidden=true;
+    document.getElementById("main").hidden=false;
+  }
+
+  function b64(s){ s=s.replace(/-/g,"+").replace(/_/g,"/"); while(s.length%4) s+="="; var b=atob(s), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+  var KEY = (location.hash.match(/k=([A-Za-z0-9_-]+)/)||[])[1];
+  function decrypt(box){
+    return crypto.subtle.importKey("raw", b64(KEY), "AES-GCM", false, ["decrypt"])
+      .then(function(k){ return crypto.subtle.decrypt({name:"AES-GCM", iv:b64(box.iv)}, k, b64(box.ct)); })
+      .then(function(buf){ return JSON.parse(new TextDecoder().decode(buf)); });
+  }
+  function load(){
+    if(!KEY){ document.getElementById("loading").textContent="주소가 올바르지 않습니다. 받은 주소 전체(# 뒤까지)를 그대로 열어 주세요."; return Promise.resolve(); }
+    return fetch("data.enc?t="+Date.now(), {cache:"no-store"})
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(decrypt)
+      .then(function(json){ D=json; if(D.busy) BUSY=D.busy; document.title=D.property+" 청소 일정"; return loadMemos(); })
+      .then(function(){ if(D) renderAll(); })
+      .catch(function(){
+        if(!D) document.getElementById("loading").textContent="청소 일정을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";
+      });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function(btn){
+    btn.addEventListener("click", function(){
+      Array.prototype.forEach.call(document.querySelectorAll(".tabs button"), function(b){
+        b.setAttribute("aria-selected", b===btn ? "true" : "false");
+      });
+      ["cal","stats","monthly"].forEach(function(id){
+        document.getElementById("panel-"+id).classList.toggle("on", btn.dataset.tab===id);
+      });
+    });
+  });
+
+  load();
+  setInterval(load, REFRESH_MS);
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) load(); });
+</script>
+</body>
+</html>

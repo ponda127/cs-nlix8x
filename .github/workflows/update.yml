@@ -1,0 +1,66 @@
+name: 청소 일정 갱신
+
+on:
+  schedule:
+    # KST 03:00 · 09:00 · 15:00 · 21:00 (GitHub 예약 실행은 몇 분~수십 분 늦게 시작될 수 있다)
+    - cron: "0 18,0,6,12 * * *"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["page/**", "scripts/**", "guests.enc", ".github/workflows/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: cleaning-schedule
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 예약 받아 암호화 저장
+        id: fetch
+        # 한 숙소가 실패해도 나머지 숙소는 기록·배포하고, 마지막 단계에서 실패로 표시해 메일 알림을 받는다.
+        continue-on-error: true
+        run: node scripts/update.mjs
+        env:
+          CONFIG: ${{ secrets.CONFIG }}
+          PMS_ID: ${{ secrets.PMS_ID }}
+          PMS_PASSWORD: ${{ secrets.PMS_PASSWORD }}
+
+      - name: 데이터 기록 (누적용, 암호화된 파일만)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/p
+          git diff --cached --quiet || git commit -m "갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          git push
+
+      - name: 페이지 복사 (화면은 하나, 데이터만 숙소별)
+        run: |
+          for d in site/p/*/; do cp page/index.html "$d/index.html"; done
+          printf '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>청소 일정</title>' > site/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - uses: actions/deploy-pages@v4
+
+      - name: 일부 숙소 갱신 실패 알림
+        if: steps.fetch.outcome == 'failure'
+        run: echo "갱신하지 못한 숙소가 있습니다. 위 '예약 받아 암호화 저장' 로그를 확인하세요." && exit 1
