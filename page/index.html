@@ -183,12 +183,22 @@
     td:first-child{white-space:nowrap}
     .detail{padding:16px 14px}
     .legend{font-size:12.5px;gap:6px 12px}
+    .pc-only{display:none}
+    .panel .m-cards{display:block}
     .legend .tap-hint{font-weight:700;color:var(--ink)}
   }
   .notice.stale{background:var(--warn-bg);color:var(--warn)}
   .loading{padding:60px 0;text-align:center;color:var(--sub)}
   .detail-item .no{white-space:nowrap}
   [hidden]{display:none!important}
+  .m-cards{display:none}
+  .m-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
+  .m-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;font-size:14px;margin-bottom:8px}
+  .m-head span{color:var(--sub);font-size:12.5px}
+  .m-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
+  .m-item{background:var(--accent-soft);border-radius:8px;padding:5px 7px;display:flex;flex-direction:column;font-size:11.5px;color:var(--sub);min-width:0}
+  .m-item span{overflow-wrap:anywhere;word-break:keep-all}
+  .m-item b{font-size:16px;color:var(--ink)}
   table.no-rc th:nth-child(3),table.no-rc td:nth-child(3),table.no-rc th:nth-child(5),table.no-rc td:nth-child(5){display:none}
 </style>
 </head>
@@ -283,7 +293,8 @@
     <div class="block">
       <h2>월별 청소 개수 · 객실 타입별</h2>
       <p class="bsub">달이 지나도 지우지 않고 누적합니다. 지난 달은 최종 확정값으로 남습니다.</p>
-      <div class="table-scroll">
+      <div class="m-cards" id="monthly-type-cards"></div>
+      <div class="table-scroll pc-only">
         <table>
           <thead id="monthly-type-head"></thead>
           <tbody id="monthly-type-body"></tbody>
@@ -293,7 +304,8 @@
     <div class="block">
       <h2>월별 청소 개수 · 객실별</h2>
       <p class="bsub">미배정은 객실번호가 아직 정해지지 않은 건입니다.</p>
-      <div class="table-scroll">
+      <div class="m-cards" id="monthly-room-cards"></div>
+      <div class="table-scroll pc-only">
         <table>
           <thead id="monthly-room-head"></thead>
           <tbody id="monthly-room-body"></tbody>
@@ -692,6 +704,23 @@
         + '<td>'+cell(list.filter(function(c){ return c.room==="미배정"; }).length, has)+'</td>'
         + '<td><b>'+cell(list.length, has)+'</b></td></tr>';
     }).join("");
+
+    // 휴대폰: 표 대신 달마다 카드 한 장 (항목이 많아도 화면 폭 안에서 줄바꿈된다)
+    function cards(items, withStatus){
+      return months.map(function(mo){
+        var list=monthList(mo), has=list.length>0;
+        return '<div class="m-card"><div class="m-head"><b>'+mo.y+'년 '+mo.m+'월</b><span>합계 <b>'+cell(list.length, has)+'</b>'
+          + (withStatus ? ' · '+status(mo, list) : '')+'</span></div><div class="m-grid">'
+          + items.map(function(it){ return '<div class="m-item"><span>'+esc(it.label)+'</span><b>'+cell(list.filter(it.match).length, has)+'</b></div>'; }).join("")
+          + '</div></div>';
+      }).join("");
+    }
+    document.getElementById("monthly-type-cards").innerHTML = cards(types.map(function(t){
+      return {label:t||"객실", match:function(c){ return c.type===t; }};
+    }), true);
+    document.getElementById("monthly-room-cards").innerHTML = cards(D.rooms.map(function(r){
+      return {label:ho(r.name), match:function(c){ return c.room===r.name; }};
+    }).concat([{label:"미배정", match:function(c){ return c.room==="미배정"; }}]), false);
   }
 
   function renderLegend(){
