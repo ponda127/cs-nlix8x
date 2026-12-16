@@ -40,6 +40,20 @@ const kstMidnight = (y, m, d) => Date.UTC(y, m - 1, d) - KST; // m: 1~12, 범위
 const addDays = (key, n) => kstDate(kstMidnight(...key.split("-").map(Number)) + n * DAY);
 const nightsBetween = (a, b) => Math.round((kstMidnight(...b.split("-").map(Number)) - kstMidnight(...a.split("-").map(Number))) / DAY);
 
+// ---------- 네트워크: 시간 제한 + 일시 오류 재시도 ----------
+async function fetchRetry(url, opts = {}, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(30000) });
+      if (res.status >= 500 && i < tries) throw new Error(`HTTP ${res.status}`);
+      return res;
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 3000 * i));
+    }
+  }
+}
+
 // ---------- 암호화 (AES-256-GCM, 브라우저 WebCrypto와 같은 형식) ----------
 const b64e = (u8) => Buffer.from(u8).toString("base64url");
 const b64d = (s) => new Uint8Array(Buffer.from(s, "base64url"));
@@ -62,7 +76,7 @@ async function readEnc(path, key) {
 // ---------- 예약 시스템(PMS) ----------
 function pmsClient(api) {
   async function gql(query, variables, token) {
-    const res = await fetch(api, {
+    const res = await fetchRetry(api, {
       method: "POST",
       headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ query, variables }),
@@ -184,7 +198,7 @@ async function icalStays(prop) {
   for (const room of prop.rooms) {
     for (const [i, f] of (room.feeds || []).entries()) {
       try {
-        const res = await fetch(f.url, { headers: { "user-agent": "Mozilla/5.0 cleaning-schedule" } });
+        const res = await fetchRetry(f.url, { headers: { "user-agent": "Mozilla/5.0 cleaning-schedule" } });
         const text = await res.text();
         if (!res.ok || !text.includes("BEGIN:VCALENDAR")) throw new Error(`HTTP ${res.status}`);
         const include = f.include ? new RegExp(f.include, "i") : null;
