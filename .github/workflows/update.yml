@@ -46,6 +46,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/p
           git diff --cached --quiet || git commit -m "갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          # 그 사이 다른 실행이나 인원 갱신이 먼저 올라왔으면 받아서 합친다 (겹치면 방금 만든 데이터가 우선)
+          git pull --rebase -X theirs origin main
           git push
 
       - name: 페이지 복사 (화면은 하나, 데이터만 숙소별)
