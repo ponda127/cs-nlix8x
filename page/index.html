@@ -161,9 +161,18 @@
   .foot b{color:var(--ink)}
 
   @media (max-width:640px){
-    /* 휴대폰도 PC와 같은 달력을 보여 준다. 화면이 좁으면 달력만 옆으로 밀어서 본다. */
-    .month{overflow-x:auto;-webkit-overflow-scrolling:touch}
-    .dow,.grid{min-width:720px}
+    /* 휴대폰: PC와 같은 내용(객실번호·타입·입실·메모)을 화면 폭에 맞춰 작게 보여 준다. 옆으로 밀 필요 없음 */
+    .month{padding:12px 5px;border-radius:16px}
+    .dow,.grid{gap:3px;grid-template-columns:repeat(7,minmax(0,1fr))}
+    .cell{min-width:0}
+    .cell{min-height:64px;padding:4px 2px;border-radius:8px}
+    .cell.today{padding:3px 1px}
+    .cell .d{font-size:12px;padding:0 1px}
+    .cnt{font-size:9.5px;padding:0 4px}
+    .cnt .u{display:none}
+    .chip{display:block;font-size:10.5px;line-height:1.2;padding:2px;margin-top:3px;text-align:left;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+    .chip small{display:block;font-size:9px;font-weight:600;opacity:.85;white-space:normal}
+    .none,.unknown{font-size:9.5px}
     .wrap{padding:12px 10px 40px}
     .hero{grid-template-columns:1fr;padding:18px}
     .hero-side{text-align:left;justify-items:start}
