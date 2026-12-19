@@ -10,6 +10,7 @@
 //   "guestsKey": "<base64url 16 또는 32바이트>",     // guests.enc (입실 인원) 복호화 키
 //   "properties": [
 //     { "slug": "…", "key": "<base64url 16 또는 32바이트>", "name": "…", "busy": 4, "typeOrder": [],
+//       "alertRooms": ["301"],                // (선택) 이 객실 청소가 있는 날은 달력에 빨간색으로 표시
 //       "source": "pms", "id": "<숙소 ID>" },
 //     { "slug": "…", "key": "…", "name": "…", "busy": 2, "source": "ical", "sourceLabel": "OTA 캘린더",
 //       "memoCsv": "<메모 시트 CSV 주소>",
@@ -305,6 +306,7 @@ async function updateProperty(n, prop, cfg, pms, guestData, now) {
     defaultCheckOut,
     busy: prop.busy,
     typeOrder: prop.typeOrder || [],
+    alertRooms: prop.alertRooms || [],
     memoCsv: prop.memoCsv || null,
     coverage: { from: kept[0] && kept[0].date < fromKey ? kept[0].date : fromKey, to: toKey },
     rooms,

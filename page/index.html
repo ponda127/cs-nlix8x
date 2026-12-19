@@ -101,7 +101,8 @@
   .cell.selected{outline:2px solid var(--ink);outline-offset:-2px}
   .cell.busy{border-color:var(--warn)}
   .cnt{font-size:11.5px;font-weight:800;background:var(--accent);color:#fff;border-radius:999px;padding:1.5px 7px}
-  .cell.busy .cnt,.cnt.solo{background:var(--warn)}   /* 독채의 "청소" 표시는 빨간색 */
+  .cell.busy .cnt,.cnt.solo,.cell.alert .cnt{background:var(--warn)}
+  .chip.alert-room{outline:1.5px solid var(--warn);outline-offset:-1.5px}   /* 독채의 "청소" 표시는 빨간색 */
   .chip{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;font-size:12.5px;font-weight:700;border-radius:7px;padding:2.5px 6px;line-height:1.3}
   .chip small{font-weight:600;opacity:.8;font-size:11px;white-space:nowrap}
   .t-twin{background:var(--twin-bg);color:var(--twin)}
@@ -249,6 +250,7 @@
     <div class="legend">
       <span id="legend-types"></span>
       <span class="sep"></span>
+      <span class="alert-only"><i style="background:var(--warn)"></i><span id="alert-rooms"></span> 청소가 있는 날</span>
       <span class="multi">붉은 테두리 = 하루 <span class="busy-n">4</span>객실 이상, 인력 추가 투입 검토</span>
       <span class="solo-only"><span class="bar"></span>숙박 기간 (입실일~퇴실일)</span>
       <span class="pms-only">점선 “미배정” = 객실번호 배정 전, 타입만 확정</span>
@@ -431,6 +433,13 @@
     return t;
   }
   function ho(name){ return /^\d+[A-Za-z]?$/.test(name) ? name+"호" : name; }  // "101"·"101A"만 "호"를 붙인다 ("101호", "독채"는 그대로)
+  // 표시 객실(D.alertRooms): 그 객실 청소가 있는 날은 빨간색. 미배정이라도 그 타입 객실이 표시 객실뿐이면 포함한다
+  function isAlert(c){
+    var A=D.alertRooms||[];
+    if(c.room!=="미배정") return A.indexOf(c.room)>=0;
+    var same=D.rooms.filter(function(r){ return r.type===c.type; });
+    return same.length>0 && same.every(function(r){ return A.indexOf(r.name)>=0; });
+  }
   function roomLabel(c){ return c.room==="미배정" ? "미배정" : ho(c.room); }
   function coTime(c){ return c.time || D.defaultCheckOut; }
   function fmtDate(k){
@@ -560,6 +569,7 @@
           + (k === TODAY ? " today" : "")
           + (k === selected ? " selected" : "")
           + (dl.length>=BUSY ? " busy" : "")
+          + (dl.some(isAlert) ? " alert" : "")
           + (pending ? " pending" : "");
         html += '<button class="'+cls+'" data-date="'+k+'" aria-label="'+fmtDate(k)
           + (pending ? ' 청소 명단 확인 전' : ' 청소 '+dl.length+'객실')+'">'
@@ -575,7 +585,7 @@
           html += '<span class="none">청소 없음</span>';
         } else {
           dl.forEach(function(c){
-            html += '<span class="chip '+typeClass(c.type)+(c.room==="미배정"?' unassigned':'')+'">'
+            html += '<span class="chip '+typeClass(c.type)+(c.room==="미배정"?' unassigned':'')+(isAlert(c)?' alert-room':'')+'">'
               + (solo() ? '퇴실 청소' : esc(roomLabel(c))) + (c.time ? ' '+c.time : '')
               + ' <small>'+esc(c.type)+'</small></span>';
           });
@@ -766,6 +776,9 @@
     Array.prototype.forEach.call(document.querySelectorAll(".busy-n"), function(el){ el.textContent=BUSY; });
     // 독채처럼 객실이 하나뿐이면 인력 추가 투입 안내는 의미가 없어 숨긴다
     Array.prototype.forEach.call(document.querySelectorAll(".multi"), function(el){ el.hidden = D.rooms.length<2; });
+    var A=D.alertRooms||[];
+    document.getElementById("alert-rooms").textContent = A.map(ho).join("·");
+    Array.prototype.forEach.call(document.querySelectorAll(".alert-only"), function(el){ el.hidden = !A.length; });
     Array.prototype.forEach.call(document.querySelectorAll(".pms-only"), function(el){ el.hidden = ICAL(); });
     Array.prototype.forEach.call(document.querySelectorAll(".solo-only"), function(el){ el.hidden = !solo(); });
     Array.prototype.forEach.call(document.querySelectorAll(".src-label"), function(el){ el.textContent=SRC(); });
