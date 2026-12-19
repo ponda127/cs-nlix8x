@@ -320,7 +320,7 @@
 </div>
 
 <script>
-  // 데이터: data.enc (GitHub Actions가 하루 4번 갱신). 암호화돼 있고, 키는 공유 주소의 # 뒤(#k=...)에만 있다.
+  // 데이터: data.enc (GitHub Actions가 하루 4번 갱신). 암호화돼 있고, 키는 공유 주소의 # 뒤에만 있다 (#키, 예전 주소는 #k=키).
   // 키는 서버로 전송되지 않으며, 이 페이지가 브라우저 안에서 복호화한다.
   // 이 페이지는 그 파일만 읽어 화면을 그린다. 매출 금액과 게스트 이름은 데이터에 없다.
   var TRACK_START = "2026-12";      // 이 달부터 기록을 누적해 보여준다
@@ -747,7 +747,7 @@
   }
 
   function b64(s){ s=s.replace(/-/g,"+").replace(/_/g,"/"); while(s.length%4) s+="="; var b=atob(s), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
-  var KEY = (location.hash.match(/k=([A-Za-z0-9_-]+)/)||[])[1];
+  var KEY = (location.hash.match(/^#(?:k=)?([A-Za-z0-9_-]+)/)||[])[1];
   function decrypt(box){
     return crypto.subtle.importKey("raw", b64(KEY), "AES-GCM", false, ["decrypt"])
       .then(function(k){ return crypto.subtle.decrypt({name:"AES-GCM", iv:b64(box.iv)}, k, b64(box.ct)); })

@@ -7,9 +7,9 @@
 // CONFIG 형식:
 // {
 //   "pmsApi": "https://…/graphql",          // source "pms" 숙소용 예약 시스템 주소
-//   "guestsKey": "<base64url 32바이트>",     // guests.enc (입실 인원) 복호화 키
+//   "guestsKey": "<base64url 16 또는 32바이트>",     // guests.enc (입실 인원) 복호화 키
 //   "properties": [
-//     { "slug": "…", "key": "<base64url 32바이트>", "name": "…", "busy": 4, "typeOrder": [],
+//     { "slug": "…", "key": "<base64url 16 또는 32바이트>", "name": "…", "busy": 4, "typeOrder": [],
 //       "source": "pms", "id": "<숙소 ID>" },
 //     { "slug": "…", "key": "…", "name": "…", "busy": 2, "source": "ical", "sourceLabel": "OTA 캘린더",
 //       "memoCsv": "<메모 시트 CSV 주소>",
@@ -54,7 +54,7 @@ async function fetchRetry(url, opts = {}, tries = 3) {
   }
 }
 
-// ---------- 암호화 (AES-256-GCM, 브라우저 WebCrypto와 같은 형식) ----------
+// ---------- 암호화 (AES-GCM, 키 길이에 따라 128/256비트, 브라우저 WebCrypto와 같은 형식) ----------
 const b64e = (u8) => Buffer.from(u8).toString("base64url");
 const b64d = (s) => new Uint8Array(Buffer.from(s, "base64url"));
 const aesKey = (k, use) => wc.subtle.importKey("raw", b64d(k), "AES-GCM", false, [use]);
