@@ -118,6 +118,16 @@
   .memo-box{background:var(--amber-bg);color:var(--amber-ink);border-radius:14px;padding:12px 16px;margin-bottom:14px;line-height:1.55}
   .memo-box p{margin:4px 0 0;white-space:pre-wrap}
   .memo-m{display:none}
+  /* 숙박 막대 (독채): 입실일 가운데부터 퇴실일 가운데까지. 칸 사이 틈까지 늘려 옆 칸과 이어 보이게 한다 */
+  .stay{position:relative;height:16px;margin:0 -11px}
+  .cell.sun .stay{margin-left:-8px} .cell.sat .stay{margin-right:-8px}
+  .stay i{position:absolute;top:0;bottom:0;left:0;right:0;background:var(--accent);color:#fff;font-style:normal;
+    font-size:11px;font-weight:800;line-height:16px;padding:0 6px;white-space:nowrap}
+  .stay i.alt{background:var(--triple)}
+  .stay i.s{left:calc(50% + 1px);border-radius:8px 0 0 8px}
+  .stay i.e{right:calc(50% + 1px);border-radius:0 8px 8px 0}
+  .stay i b{position:relative;z-index:1}
+  .legend .bar{display:inline-block;width:22px;height:9px;border-radius:5px;background:var(--accent);margin-right:6px;vertical-align:0}
   .arr-m{display:none}
   .none{font-size:12px;color:var(--sub)}
   .unknown{font-size:12px;color:var(--unknown);font-weight:600}
@@ -173,6 +183,9 @@
     .chip{display:block;font-size:10.5px;line-height:1.2;padding:2px;margin-top:3px;text-align:left;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
     .chip small{display:block;font-size:9px;font-weight:600;opacity:.85;white-space:normal}
     .none,.unknown{font-size:9.5px}
+    .stay{height:14px;margin:0 -4.5px}
+    .cell.sun .stay{margin-left:-3px} .cell.sat .stay{margin-right:-3px}
+    .stay i{font-size:9.5px;line-height:14px;padding:0 3px}
     .wrap{padding:12px 10px 40px}
     .hero{grid-template-columns:1fr;padding:18px}
     .hero-side{text-align:left;justify-items:start}
@@ -237,6 +250,7 @@
       <span id="legend-types"></span>
       <span class="sep"></span>
       <span class="multi">붉은 테두리 = 하루 <span class="busy-n">4</span>객실 이상, 인력 추가 투입 검토</span>
+      <span class="solo-only"><span class="bar"></span>숙박 기간 (입실일~퇴실일)</span>
       <span class="pms-only">점선 “미배정” = 객실번호 배정 전, 타입만 확정</span>
       <span class="tap-hint">날짜를 누르면 그날 명단이 아래에 보입니다</span>
     </div>
@@ -350,6 +364,25 @@
   function ICAL(){ return D.source==="ical"; }          // iCal에는 대실·취소 정보가 없다
   // 입실 인원 (OTA 캘린더 숙소만, PC가 OTA 예약 목록에서 읽어 온다)
   function arrByDate(k){ return (D.arrivals||[]).filter(function(a){ return a.date===k; }); }
+  // 숙박 기간: 입실 명단과 퇴실 명단(입실일이 있는 것)을 합쳐 겹치지 않게 모은다
+  var STAYS = [];
+  function computeStays(){
+    var seen={}, out=[];
+    (D.arrivals||[]).map(function(a){ return {from:a.date, to:a.checkout, nights:a.nights}; })
+      .concat(D.checkouts.filter(function(c){ return c.checkin; }).map(function(c){ return {from:c.checkin, to:c.date, nights:c.nights}; }))
+      .forEach(function(s){ var k=s.from+"|"+s.to; if(!s.to || s.to<=s.from || seen[k]) return; seen[k]=1; out.push(s); });
+    out.sort(function(a,b){ return a.from<b.from ? -1 : 1; });
+    out.forEach(function(s,i){ s.alt=i%2===1; });   // 이어지는 예약은 색을 번갈아 구분한다
+    return out;
+  }
+  function stayBar(k){
+    if(!solo()) return "";
+    var segs = STAYS.filter(function(s){ return s.from<=k && k<=s.to; }).map(function(s){
+      var pos = k===s.from ? " s" : k===s.to ? " e" : "";
+      return '<i class="'+(s.alt?'alt':'')+pos+'">'+(k===s.from ? '<b>'+s.nights+'박</b>' : '')+'</i>';
+    });
+    return '<span class="stay"'+(segs.length?' title="숙박 기간"':' aria-hidden="true"')+'>'+segs.join("")+'</span>';
+  }
   // 날짜별 메모: 숙소 주인이 구글 시트(날짜·숙소·메모)에 적은 내용을 페이지가 직접 읽는다 (D.memoCsv)
   var MEMOS = {};
   function memoByDate(k){ return MEMOS[k] || []; }
@@ -534,7 +567,8 @@
           + (dl.length ? '<span class="cnt">'+(solo() ? '청소' : dl.length+'<span class="u">객실</span>')+'</span>' : '')
           + arrByDate(k).map(function(a){ return '<span class="arr-m">'+(a.guests==null ? '입실' : a.guests+'명')+(a.pets ? '·반려' : '')+'</span>'; }).join("")
           + (memoByDate(k).length ? '<span class="memo-m">메모</span>' : '')
-          + '</span>';
+          + '</span>'
+          + stayBar(k);
         if(pending){
           html += '<span class="unknown">확인 전</span>';
         } else if(!dl.length){
@@ -733,6 +767,7 @@
     // 독채처럼 객실이 하나뿐이면 인력 추가 투입 안내는 의미가 없어 숨긴다
     Array.prototype.forEach.call(document.querySelectorAll(".multi"), function(el){ el.hidden = D.rooms.length<2; });
     Array.prototype.forEach.call(document.querySelectorAll(".pms-only"), function(el){ el.hidden = ICAL(); });
+    Array.prototype.forEach.call(document.querySelectorAll(".solo-only"), function(el){ el.hidden = !solo(); });
     Array.prototype.forEach.call(document.querySelectorAll(".src-label"), function(el){ el.textContent=SRC(); });
   }
 
@@ -741,6 +776,7 @@
     TODAY=kstToday();
     if(!selected || selected===prevToday) selected=TODAY;
     MONTHS=computeMonths();
+    STAYS=computeStays();
     renderLegend(); renderHero(); renderNotice(); renderCalendars(); renderDetail(); renderStats(); renderMonthly();
     document.getElementById("loading").hidden=true;
     document.getElementById("main").hidden=false;
