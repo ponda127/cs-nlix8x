@@ -112,6 +112,7 @@
   .t-suite{background:var(--suite-bg);color:var(--suite)}
   .t-c5{background:var(--twin-bg);color:var(--twin2)}
   .t-arr{background:var(--triple-bg);color:var(--triple)}
+  .t-solo{background:var(--warn-bg);color:var(--warn)}   /* 독채의 "퇴실 청소" 칸도 빨간색 */
   .t-none{background:var(--line);color:var(--sub)}
   .t-pet{background:var(--superior-bg);color:var(--superior)}
   .t-memo{background:var(--amber-bg);color:var(--amber-ink);white-space:normal;text-align:left}
@@ -585,7 +586,7 @@
           html += '<span class="none">청소 없음</span>';
         } else {
           dl.forEach(function(c){
-            html += '<span class="chip '+typeClass(c.type)+(c.room==="미배정"?' unassigned':'')+(isAlert(c)?' alert-room':'')+'">'
+            html += '<span class="chip '+(solo() ? 't-solo' : typeClass(c.type))+(c.room==="미배정"?' unassigned':'')+(isAlert(c)?' alert-room':'')+'">'
               + (solo() ? '퇴실 청소' : esc(roomLabel(c))) + (c.time ? ' '+c.time : '')
               + ' <small>'+esc(c.type)+'</small></span>';
           });
