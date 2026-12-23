@@ -7,7 +7,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths: ["page/**", "site/w/**", "scripts/**", "guests.enc", ".github/workflows/**"]
+    paths: ["page/**", "scripts/**", "guests.enc", ".github/workflows/**"]
 
 permissions:
   contents: write
