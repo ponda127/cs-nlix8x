@@ -120,6 +120,16 @@
   .memo-box{background:var(--amber-bg);color:var(--amber-ink);border-radius:14px;padding:12px 16px;margin-bottom:14px;line-height:1.55}
   .memo-box p{margin:4px 0 0;white-space:pre-wrap}
   .memo-m{display:none}
+  /* 전달사항 쓰기 (작성용 주소로 연 사람에게만 보인다) */
+  .note-edit{border:1.5px dashed var(--amber-ink);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+  .note-edit b{display:block;margin-bottom:6px}
+  .note-edit textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:15px;background:var(--surface);color:var(--ink);resize:vertical}
+  .note-edit .btns{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .note-edit button{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:800;cursor:pointer}
+  .note-edit .save{background:var(--ink);color:var(--bg)}
+  .note-edit .del{background:var(--line);color:var(--sub)}
+  .note-edit .nmsg{font-size:13px;color:var(--sub)}
+  .memo-box small{display:block;font-size:12px;opacity:.75;margin-top:2px}
   /* 숙박 막대 (독채): 입실일 가운데부터 퇴실일 가운데까지. 칸 사이 틈까지 늘려 옆 칸과 이어 보이게 한다 */
   .stay{position:relative;height:16px;margin:0 -11px}
   .cell.sun .stay{margin-left:-8px} .cell.sat .stay{margin-right:-8px}
@@ -388,7 +398,64 @@
   }
   // 날짜별 메모: 숙소 주인이 구글 시트(날짜·숙소·메모)에 적은 내용을 페이지가 직접 읽는다 (D.memoCsv)
   var MEMOS = {};
-  function memoByDate(k){ return MEMOS[k] || []; }
+  function memoByDate(k){ return (MEMOS[k] || []).concat(NOTES[k] && NOTES[k].text ? [NOTES[k].text] : []); }
+
+  // 날짜별 전달사항: 숙소 주인이 이 페이지에서 직접 쓰고, 같은 주소를 연 청소 담당자가 본다.
+  // 저장소의 notes/<숙소>.enc 에 일정 데이터와 같은 키로 암호화해 둔다 (공개 저장소에는 암호문만 남는다).
+  // 쓰기는 작성용 주소(#키&w=GitHub 토큰)로 한 번 연 브라우저만 할 수 있다. 토큰은 그 브라우저에만 저장되고 주소에서 지운다.
+  var NOTES = {}, NOTES_SHA = null;
+  var GH = (function(){
+    var parts = location.pathname.split("/").filter(Boolean);   // [저장소, "p", 숙소]
+    return {owner: location.hostname.split(".")[0], repo: parts[0], slug: parts[2]};
+  })();
+  var NOTE_PATH = "notes/"+GH.slug+".enc";
+  var WRITER = (function(){
+    var m = location.hash.match(/[&?]w=([A-Za-z0-9_]+)/), k = "cs.w."+GH.repo;
+    try {
+      if(m){
+        if(m[1]==="off") localStorage.removeItem(k); else localStorage.setItem(k, m[1]);
+        history.replaceState(null, "", location.pathname+location.search+location.hash.replace(/[&?]w=[A-Za-z0-9_]+/, ""));
+      }
+      return localStorage.getItem(k) || "";
+    } catch(e){ return m && m[1]!=="off" ? m[1] : ""; }
+  })();
+  function ghUrl(){ return "https://api.github.com/repos/"+GH.owner+"/"+GH.repo+"/contents/"+NOTE_PATH; }
+  function ghHeaders(){ var h={"Accept":"application/vnd.github+json"}; if(WRITER) h.Authorization="Bearer "+WRITER; return h; }
+  function loadNotes(){
+    if(!GH.slug) return Promise.resolve();
+    return fetch(ghUrl()+"?ref=main&t="+Date.now(), {headers: ghHeaders(), cache:"no-store"})
+      .then(function(r){ if(r.status===404){ NOTES={}; NOTES_SHA=null; return null; } if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(j){
+        if(!j) return;
+        NOTES_SHA = j.sha;
+        return decrypt(JSON.parse(atob(j.content.replace(/\s/g,"")))).then(function(n){ NOTES = n || {}; });
+      })
+      .catch(function(){ /* 전달사항을 못 읽어도 일정표는 그대로 보여 준다 */ });
+  }
+  function encrypt(obj){
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.importKey("raw", b64(KEY), "AES-GCM", false, ["encrypt"])
+      .then(function(k){ return crypto.subtle.encrypt({name:"AES-GCM", iv:iv}, k, new TextEncoder().encode(JSON.stringify(obj))); })
+      .then(function(buf){ return {iv: ub64(iv), ct: ub64(new Uint8Array(buf))}; });
+  }
+  function ub64(u){ var s=""; for(var i=0;i<u.length;i++) s+=String.fromCharCode(u[i]); return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+  // 한 날짜의 전달사항을 저장한다 (빈 글이면 지운다). 그 사이 다른 기기에서 저장했으면 새로 읽어 합친 뒤 다시 저장한다.
+  function saveNote(date, text, retry){
+    return loadNotes().then(function(){
+      if(text) NOTES[date] = {text: text, at: kstNow().toISOString().slice(0,16).replace("T"," ")};
+      else delete NOTES[date];
+      return encrypt(NOTES);
+    }).then(function(box){
+      var body = {message: "전달사항", branch: "main", content: btoa(JSON.stringify(box)),
+        committer: {name: GH.owner, email: "344025751+ponda127@users.noreply.github.com"}};
+      if(NOTES_SHA) body.sha = NOTES_SHA;
+      return fetch(ghUrl(), {method:"PUT", headers: ghHeaders(), body: JSON.stringify(body)});
+    }).then(function(r){
+      if(r.status===409 && !retry) return saveNote(date, text, true);
+      if(!r.ok) throw new Error(r.status===401 || r.status===403 ? "작성 권한이 없어요 (토큰 확인)" : "저장 실패 "+r.status);
+      return r.json().then(function(j){ NOTES_SHA = j.content.sha; });
+    });
+  }
   function parseCsv(text){
     var rows=[], row=[], cell="", q=false;
     for(var i=0;i<text.length;i++){
@@ -515,7 +582,7 @@
           + '<div class="tm">'+(next ? '다음 입실 '+fmtShort(next.date)+' · '+guestText(next,true) : '예정된 입실 없음')+'</div></div>');
       }
     }
-    memoByDate(TODAY).forEach(function(m){ cards.push('<div class="room-card t-memo"><div class="ty">오늘 메모</div><div class="no memo-text">'+esc(m)+'</div></div>'); });
+    memoByDate(TODAY).forEach(function(m){ cards.push('<div class="room-card t-memo"><div class="ty">오늘 전달사항</div><div class="no memo-text">'+esc(m)+'</div></div>'); });
     document.getElementById("today-rooms").innerHTML = cards.join("");
     document.getElementById("big-count").innerHTML = ICAL()
       ? (arr.length ? arr.map(function(a){ return a.guests==null ? '?' : a.guests; }).join("+")+'<small> 명 입실</small>' : '0<small> 명 입실</small>')
@@ -632,8 +699,18 @@
       });
       html += '</div>';
     }
-    var memos=memoByDate(selected);
-    if(memos.length) html = '<div class="memo-box"><b>메모</b>'+memos.map(function(m){ return '<p>'+esc(m)+'</p>'; }).join("")+'</div>' + html;
+    var memos=memoByDate(selected), note=NOTES[selected];
+    if(WRITER){
+      html = '<div class="note-edit"><b>'+fmtDate(selected)+' 전달사항 <span class="nmsg">청소 담당자 화면에 보입니다</span></b>'
+        + '<textarea id="note-text" maxlength="500" placeholder="예: 수건 2세트 추가, 침구 교체, 분리수거 부탁">'+esc(note ? note.text : '')+'</textarea>'
+        + '<div class="btns"><button class="save" id="note-save">저장</button>'+(note ? '<button class="del" id="note-del">지우기</button>' : '')
+        + '<span class="nmsg" id="note-msg">'+(note ? esc(note.at)+' 저장됨' : '')+'</span></div></div>'
+        + (MEMOS[selected] ? '<div class="memo-box"><b>메모</b>'+MEMOS[selected].map(function(m){ return '<p>'+esc(m)+'</p>'; }).join("")+'</div>' : '')
+        + html;
+    } else if(memos.length){
+      html = '<div class="memo-box"><b>전달사항</b>'+memos.map(function(m){ return '<p>'+esc(m)+'</p>'; }).join("")
+        + (note ? '<small>'+esc(note.at)+' 작성</small>' : '')+'</div>' + html;
+    }
     if(ICAL() && selected <= D.coverage.to){
       var arr=arrByDate(selected);
       html += '<h2 style="margin-top:18px">'+fmtDate(selected)+' 입실</h2>';
@@ -646,6 +723,19 @@
       }).join("")+'</div>' : '<p class="dsub">이 날 입실하는 예약이 없습니다.</p>';
     }
     document.getElementById("detail").innerHTML = html;
+    if(WRITER) bindNote();
+  }
+  function bindNote(){
+    var date=selected, msg=document.getElementById("note-msg");
+    function go(text){
+      msg.textContent = "저장하는 중…";
+      Array.prototype.forEach.call(document.querySelectorAll(".note-edit button"), function(b){ b.disabled=true; });
+      saveNote(date, text).then(function(){ renderAll(); var m=document.getElementById("note-msg"); if(m) m.textContent = text ? "저장했어요" : "지웠어요"; })
+        .catch(function(e){ msg.textContent = e.message; Array.prototype.forEach.call(document.querySelectorAll(".note-edit button"), function(b){ b.disabled=false; }); });
+    }
+    document.getElementById("note-save").onclick = function(){ go(document.getElementById("note-text").value.trim()); };
+    var del=document.getElementById("note-del");
+    if(del) del.onclick = function(){ if(confirm(fmtDate(date)+" 전달사항을 지울까요?")) go(""); };
   }
 
   function bars(elId, rows, total){
@@ -808,7 +898,7 @@
     return fetch("data.enc?t="+Date.now(), {cache:"no-store"})
       .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
       .then(decrypt)
-      .then(function(json){ D=json; if(D.busy) BUSY=D.busy; document.title=D.property+" 청소 일정"; return loadMemos(); })
+      .then(function(json){ D=json; if(D.busy) BUSY=D.busy; document.title=D.property+" 청소 일정"; return Promise.all([loadMemos(), loadNotes()]); })
       .then(function(){ if(D) renderAll(); })
       .catch(function(){
         if(!D) document.getElementById("loading").textContent="청소 일정을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";
@@ -827,7 +917,7 @@
   });
 
   load();
-  setInterval(load, REFRESH_MS);
+  setInterval(function(){ var t=document.getElementById("note-text"); if(t && t===document.activeElement) return; load(); }, REFRESH_MS);
   document.addEventListener("visibilitychange", function(){ if(!document.hidden) load(); });
 </script>
 </body>
