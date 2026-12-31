@@ -2,8 +2,9 @@ name: 청소 일정 갱신
 
 on:
   schedule:
-    # KST 03:23 · 09:23 · 15:23 · 21:23. 정각은 GitHub 예약 실행이 몰려 늦어지거나 빠지기 쉬워 23분으로 둔다.
-    - cron: "23 18,0,6,12 * * *"
+    # 평소에는 구글 앱스 스크립트(scripts/trigger.gs)가 30분마다 workflow_dispatch로 실행한다.
+    # GitHub 예약 실행은 몇 시간씩 늦어지거나 빠지는 일이 잦아, 앱스 스크립트가 멈췄을 때를 위한 예비로만 매시 47분에 둔다.
+    - cron: "47 * * * *"
   workflow_dispatch: {}
   push:
     branches: [main]

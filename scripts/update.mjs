@@ -315,12 +315,16 @@ async function updateProperty(n, prop, cfg, pms, guestData, now) {
   };
   if (arr) { result.arrivals = arr; result.guestsUpdatedAt = guestData?.updatedAt || null; }
 
+  // 30분마다 갱신하므로 내용이 그대로면 data.enc를 다시 쓰지 않는다 (암호화 결과가 매번 달라 커밋이 쌓인다).
+  // 마지막 확인 시각은 checked.json에 남긴다. 이 파일은 저장소에 올리지 않고 페이지 배포에만 들어간다.
+  const same = prev && JSON.stringify({ ...prev, updatedAt: null }) === JSON.stringify({ ...result, updatedAt: null });
   await mkdir(dirname(out), { recursive: true });
-  await writeFile(out, await encryptJson(result, prop.key));
+  if (!same) await writeFile(out, await encryptJson(result, prop.key));
+  await writeFile(resolve(dirname(out), "checked.json"), JSON.stringify({ at: result.updatedAt }));
   // 로그는 공개되므로 숙소 이름·객실은 찍지 않는다.
   const todayCount = fresh.filter((c) => c.date === today).length;
   const known = arr ? ` · 입실 인원 확인 ${arr.filter((a) => a.date >= today && a.guests != null).length}/${arr.filter((a) => a.date >= today).length}건` : "";
-  console.log(`[숙소 ${n}] ${kstTime(now)} KST 갱신 · 오늘 퇴실 ${todayCount}건 · 앞으로 퇴실 ${fresh.filter((c) => c.date >= today).length}건${known}`);
+  console.log(`[숙소 ${n}] ${kstTime(now)} KST ${same ? "확인(변경 없음)" : "갱신"} · 오늘 퇴실 ${todayCount}건 · 앞으로 퇴실 ${fresh.filter((c) => c.date >= today).length}건${known}`);
 }
 
 async function main() {

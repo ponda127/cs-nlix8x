@@ -347,13 +347,13 @@
 </div>
 
 <script>
-  // 데이터: data.enc (GitHub Actions가 하루 4번 갱신). 암호화돼 있고, 키는 공유 주소의 # 뒤에만 있다 (#키, 예전 주소는 #k=키).
+  // 데이터: data.enc (구글 앱스 스크립트가 30분마다 GitHub Actions를 실행해 갱신). 암호화돼 있고, 키는 공유 주소의 # 뒤에만 있다 (#키, 예전 주소는 #k=키).
   // 키는 서버로 전송되지 않으며, 이 페이지가 브라우저 안에서 복호화한다.
   // 이 페이지는 그 파일만 읽어 화면을 그린다. 매출 금액과 게스트 이름은 데이터에 없다.
   var TRACK_START = "2026-12";      // 이 달부터 기록을 누적해 보여준다
   var BUSY = 4;                     // 하루 이 개수 이상이면 인력 추가 투입 표시 (schedule.json의 busy가 있으면 그 값)
   var REFRESH_MS = 10 * 60 * 1000;  // 열어 둔 화면도 10분마다 새 데이터를 다시 읽는다
-  var STALE_MS = 8 * 3600 * 1000;   // 마지막 갱신이 이보다 오래되면 경고
+  var STALE_MS = 2 * 3600 * 1000;   // 마지막 갱신이 이보다 오래되면 경고
 
   function typeOrder(){ return (D && D.typeOrder) || []; }  // 타입 표시 순서 (데이터에 들어 있음)
   var DOW = ["일","월","화","수","목","금","토"];
@@ -587,7 +587,7 @@
     document.getElementById("big-count").innerHTML = ICAL()
       ? (arr.length ? arr.map(function(a){ return a.guests==null ? '?' : a.guests; }).join("+")+'<small> 명 입실</small>' : '0<small> 명 입실</small>')
       : list.length+'<small> 객실</small>';
-    document.getElementById("updated").innerHTML = SRC()+' 기준 시각 <b>'+fmtUpdated(D.updatedAt)+'</b><br>하루 4회 자동으로 갱신합니다';
+    document.getElementById("updated").innerHTML = SRC()+' 기준 시각 <b>'+fmtUpdated(D.updatedAt)+'</b><br>30분마다 자동으로 갱신합니다';
     document.getElementById("default-co").textContent = D.defaultCheckOut;
   }
 
@@ -893,12 +893,19 @@
       .then(function(k){ return crypto.subtle.decrypt({name:"AES-GCM", iv:b64(box.iv)}, k, b64(box.ct)); })
       .then(function(buf){ return JSON.parse(new TextDecoder().decode(buf)); });
   }
+  // 내용이 바뀌지 않은 갱신은 data.enc를 다시 쓰지 않으므로, 마지막으로 확인한 시각은 checked.json에서 읽는다
+  function loadChecked(){
+    return fetch("checked.json?t="+Date.now(), {cache:"no-store"})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(c){ if(c && c.at && c.at>D.updatedAt) D.updatedAt=c.at; })
+      .catch(function(){});
+  }
   function load(){
     if(!KEY){ document.getElementById("loading").textContent="주소가 올바르지 않습니다. 받은 주소 전체(# 뒤까지)를 그대로 열어 주세요."; return Promise.resolve(); }
     return fetch("data.enc?t="+Date.now(), {cache:"no-store"})
       .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
       .then(decrypt)
-      .then(function(json){ D=json; if(D.busy) BUSY=D.busy; document.title=D.property+" 청소 일정"; return Promise.all([loadMemos(), loadNotes()]); })
+      .then(function(json){ D=json; if(D.busy) BUSY=D.busy; document.title=D.property+" 청소 일정"; return Promise.all([loadMemos(), loadNotes(), loadChecked()]); })
       .then(function(){ if(D) renderAll(); })
       .catch(function(){
         if(!D) document.getElementById("loading").textContent="청소 일정을 불러오지 못했습니다. 잠시 후 새로고침해 주세요.";
